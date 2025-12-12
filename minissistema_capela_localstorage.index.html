@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Minissistema Capela (Offline - LocalStorage)</title>
+  <style>
+    :root{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    body{max-width:1100px;margin:18px auto;padding:18px;background:#faf8f4;color:#222}
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:20px}
+    .card{background:#fff;border-radius:10px;padding:14px;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,0.06)}
+    label{display:block;margin-top:8px;font-size:13px}
+    input[type=number], input[type=text], select{width:100%;padding:12px;border-radius:8px;border:1px solid #ddd;font-size:16px}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    button{padding:10px 14px;border-radius:8px;border:0;background:#2b6cb0;color:#fff;cursor:pointer}
+    button.secondary{background:#6c757d}
+    table{width:100%;border-collapse:collapse;margin-top:12px;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:13px}
+    .small{font-size:12px;color:#666}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .right{display:flex;gap:8px;align-items:center}
+    footer{margin-top:18px;color:#666;font-size:13px}
+    @media(min-width:900px){.row .col.half{flex:0 0 48%}}
+  @media(max-width:600px){body{padding:8px;font-size:16px} header{flex-direction:column;gap:6px;align-items:flex-start} h1{font-size:18px} .row{flex-direction:column} .card{padding:12px} button{width:100%;padding:16px;font-size:16px} table{font-size:14px} th,td{padding:10px;white-space:nowrap}} h1{font-size:18px} .row{flex-direction:column} button{width:100%;padding:14px;font-size:16px} input,select{font-size:16px} table{font-size:14px} th,td{padding:10px} }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Minissistema Capela — Offline (LocalStorage)</h1>
+    <div class="small">Feito para festa de 5 dias • Salva no navegador</div>
+  </header>
+
+  <section class="card" id="vendaCard">
+    <h2>Registrar Venda</h2>
+    <div class="row">
+      <div class="col half">
+        <label>Valor da ficha (R$)</label>
+        <input id="valorFicha" type="number" step="0.01" min="0" value="5.00">
+      </div>
+      <div class="col half">
+        <label>Quantidade</label>
+        <input id="quantidade" type="number" min="1" value="1">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label>Forma de pagamento</label>
+        <select id="formaPagamento">
+          <option value="dinheiro">Dinheiro</option>
+          <option value="pix">Pix</option>
+          <option value="cartao">Cartão</option>
+        </select>
+      </div>
+      <div class="col" id="valorRecebidoWrap">
+        <label>Valor recebido (apenas se Dinheiro)</label>
+        <input id="valorRecebido" type="number" step="0.01" min="0" value="0.00">
+      </div>
+    </div>
+
+    <div class="row" style="align-items:center;margin-top:10px">
+      <div class="col">
+        <div class="small">Total:</div>
+        <div id="totalDisplay" style="font-weight:700;font-size:18px;margin-top:4px">R$ 5,00</div>
+      </div>
+      <div class="col">
+        <div class="small">Troco (se aplicável)</div>
+        <div id="trocoDisplay" style="font-weight:700;font-size:18px;margin-top:4px">R$ 0,00</div>
+      </div>
+      <div class="col right" style="flex:0 0 240px">
+        <button id="registrarBtn">Registrar Venda</button>
+        <button id="limparBtn" class="secondary">Limpar</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Vendas Registradas</h2>
+    <div class="controls">
+      <label class="small">Filtro por dia: <input type="date" id="filtroData"></label>
+      <label class="small">Mostrar: <select id="filtroPeriodo"><option value="todos">Todos</option><option value="hoje">Hoje</option></select></label>
+      <button id="exportCsv" class="secondary">Exportar CSV</button>
+      <button id="limparTudo" class="secondary">Apagar todos os dados</button>
+    </div>
+
+    <table id="tabelaVendas">
+      <thead><tr><th>Data/Hora</th><th>Qtd</th><th>Valor</th><th>Recebido</th><th>Troco</th><th>Pagamento</th><th>Ações</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Relatório Rápido</h2>
+    <div class="row">
+      <div class="col">
+        <div class="small">Total Dinheiro</div>
+        <div id="totalDinheiro" style="font-weight:700">R$ 0,00</div>
+      </div>
+      <div class="col">
+        <div class="small">Total Pix</div>
+        <div id="totalPix" style="font-weight:700">R$ 0,00</div>
+      </div>
+      <div class="col">
+        <div class="small">Total Cartão</div>
+        <div id="totalCartao" style="font-weight:700">R$ 0,00</div>
+      </div>
+      <div class="col">
+        <div class="small">Total Geral</div>
+        <div id="totalGeral" style="font-weight:700">R$ 0,00</div>
+      </div>
+    </div>
+    <div style="margin-top:12px" class="small">Quantidade total de fichas vendidas: <span id="totalFichas">0</span></div>
+  </section>
+
+  <footer>
+    <div class="small">Instruções rápidas: abra este arquivo no navegador; funciona offline. Faça backup exportando CSV ao final de cada dia.</div>
+  </footer>
+
+  <script>
+    // --- Utilitários ---
+    const $ = id => document.getElementById(id);
+    const money = n => Number(n || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    const nowISO = () => new Date().toISOString();
+    const formatDateTime = iso => {
+      const d = new Date(iso);
+      return d.toLocaleString('pt-BR');
+    }
+
+    // --- estado / storage ---
+    const STORAGE_KEY = 'capela_vendas_v1';
+    let vendas = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    // --- elementos ---
+    const valorFichaEl = $('valorFicha');
+    const quantidadeEl = $('quantidade');
+    const formaPagamentoEl = $('formaPagamento');
+    const valorRecebidoEl = $('valorRecebido');
+    const valorRecebidoWrap = $('valorRecebidoWrap');
+    const totalDisplay = $('totalDisplay');
+    const trocoDisplay = $('trocoDisplay');
+    const registrarBtn = $('registrarBtn');
+    const limparBtn = $('limparBtn');
+    const tabelaBody = $('tabelaVendas').querySelector('tbody');
+    const filtroData = $('filtroData');
+    const filtroPeriodo = $('filtroPeriodo');
+    const exportCsvBtn = $('exportCsv');
+    const limparTudoBtn = $('limparTudo');
+    const totalDinheiroEl = $('totalDinheiro');
+    const totalPixEl = $('totalPix');
+    const totalCartaoEl = $('totalCartao');
+    const totalGeralEl = $('totalGeral');
+    const totalFichasEl = $('totalFichas');
+
+    // --- lógica de calculo ---
+    function calcTotal(){
+      const valor = Number(valorFichaEl.value || 0);
+      const qtd = Number(quantidadeEl.value || 0);
+      return +(valor * qtd).toFixed(2);
+    }
+
+    function calcTroco(){
+      const total = calcTotal();
+      const recebido = Number(valorRecebidoEl.value || 0);
+      return +(recebido - total).toFixed(2);
+    }
+
+    function atualizarDisplays(){
+      totalDisplay.textContent = money(calcTotal());
+      const troco = calcTroco();
+      trocoDisplay.textContent = money(troco >= 0 ? troco : 0);
+    }
+
+    // --- storage helpers ---
+    function salvarStorage(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(vendas));
+    }
+
+    function adicionarVenda(v){
+      vendas.unshift(v); // mais recente no topo
+      salvarStorage();
+      renderTabela();
+      renderRelatorio();
+    }
+
+    function removerVenda(idx){
+      vendas.splice(idx,1);
+      salvarStorage();
+      renderTabela();
+      renderRelatorio();
+    }
+
+    function limparTudo(){
+      if(!confirm('Apagar todos os registros salvos no navegador? Esta ação não pode ser desfeita.')) return;
+      vendas = [];
+      salvarStorage();
+      renderTabela();
+      renderRelatorio();
+    }
+
+    // --- render tabela ---
+    function renderTabela(){
+      tabelaBody.innerHTML = '';
+      const filtro = filtroData.value;
+      const periodo = filtroPeriodo.value;
+      const hojeISOdate = new Date().toISOString().slice(0,10);
+
+      vendas.forEach((v, i)=>{
+        const diaVenda = v.timestamp.slice(0,10);
+        if(filtro && filtro !== diaVenda) return;
+        if(periodo === 'hoje' && diaVenda !== hojeISOdate) return;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${formatDateTime(v.timestamp)}</td>
+          <td>${v.quantidade}</td>
+          <td>${money(v.total)}</td>
+          <td>${v.recebido ? money(v.recebido) : '-'}</td>
+          <td>${v.troco ? money(v.troco) : '-'}</td>
+          <td>${v.forma}</td>
+          <td><button data-idx="${i}" class="btnDel">Excluir</button></td>
+        `;
+        tabelaBody.appendChild(tr);
+      });
+
+      // ligar eventos excluir
+      tabelaBody.querySelectorAll('.btnDel').forEach(btn => btn.addEventListener('click', e=>{
+        const idx = Number(e.currentTarget.dataset.idx);
+        if(confirm('Excluir esta venda?')) removerVenda(idx);
+      }));
+    }
+
+    // --- relatório ---
+    function renderRelatorio(){
+      let din=0,pix=0,cart=0,geral=0,totalF=0;
+      vendas.forEach(v =>{
+        geral += v.total;
+        totalF += Number(v.quantidade);
+        if(v.forma === 'dinheiro') din += v.total;
+        if(v.forma === 'pix') pix += v.total;
+        if(v.forma === 'cartao') cart += v.total;
+      });
+      totalDinheiroEl.textContent = money(din);
+      totalPixEl.textContent = money(pix);
+      totalCartaoEl.textContent = money(cart);
+      totalGeralEl.textContent = money(geral);
+      totalFichasEl.textContent = totalF;
+    }
+
+    // --- export CSV ---
+    function exportCSV(){
+      if(!vendas.length){alert('Nenhuma venda para exportar.');return}
+      const head = ['timestamp,quantidade,total,recebido,troco,forma'];
+      const rows = vendas.map(v => [v.timestamp,v.quantidade,v.total || 0,v.recebido || '',v.troco || '',v.forma].join(','));
+      const csv = head.concat(rows).join('\n');
+      const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vendas_capela_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // --- inicialização e eventos ---
+    valorFichaEl.addEventListener('input', ()=>{atualizarDisplays();});
+    quantidadeEl.addEventListener('input', ()=>{atualizarDisplays();});
+    valorRecebidoEl.addEventListener('input', ()=>{atualizarDisplays();});
+    formaPagamentoEl.addEventListener('change', ()=>{
+      if(formaPagamentoEl.value === 'dinheiro'){
+        valorRecebidoWrap.style.display = 'block';
+        valorRecebidoEl.value = Math.max(Number(valorRecebidoEl.value || 0), calcTotal()).toFixed(2);
+      } else {
+        valorRecebidoWrap.style.display = 'none';
+        valorRecebidoEl.value = '';
+      }
+      atualizarDisplays();
+    });
+
+    registrarBtn.addEventListener('click', ()=>{
+      // validações
+      const qtd = Number(quantidadeEl.value || 0);
+      const valorFicha = Number(valorFichaEl.value || 0);
+      const forma = formaPagamentoEl.value;
+      const total = +calcTotal().toFixed(2);
+
+      if(!qtd || qtd <= 0){alert('Quantidade inválida'); return}
+      if(!valorFicha || valorFicha <= 0){alert('Valor da ficha inválido'); return}
+      if(!['dinheiro','pix','cartao'].includes(forma)){alert('Forma de pagamento inválida'); return}
+
+      let recebido = null;
+      let troco = null;
+      if(forma === 'dinheiro'){
+        recebido = +(Number(valorRecebidoEl.value || 0)).toFixed(2);
+        if(recebido < total){alert('Valor recebido é menor que o total'); return}
+        troco = +(recebido - total).toFixed(2);
+      }
+
+      const venda = {
+        timestamp: nowISO(),
+        quantidade: qtd,
+        total: total,
+        recebido: recebido,
+        troco: troco,
+        forma: forma
+      };
+
+      adicionarVenda(venda);
+
+      // limpa form
+      quantidadeEl.value = 1;
+      if(forma === 'dinheiro') valorRecebidoEl.value = '';
+      atualizarDisplays();
+    });
+
+    limparBtn.addEventListener('click', ()=>{
+      quantidadeEl.value = 1;
+      valorRecebidoEl.value = '';
+      atualizarDisplays();
+    });
+
+    exportCsvBtn.addEventListener('click', exportCSV);
+    limparTudoBtn.addEventListener('click', limparTudo);
+    filtroData.addEventListener('change', renderTabela);
+    filtroPeriodo.addEventListener('change', renderTabela);
+
+    // esconder campo recebido se não for dinheiro
+    if(formaPagamentoEl.value !== 'dinheiro') valorRecebidoWrap.style.display = 'none';
+
+    // primeira renderização
+    atualizarDisplays();
+    renderTabela();
+    renderRelatorio();
+
+    // dica: auto backup diário (opcional) — salva também em outra chave com data
+    // function autoBackupDiario(){...} // deixado como comentário para simplicidade
+  </script>
+</body>
+</html>
